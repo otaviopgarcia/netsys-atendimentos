@@ -1,2 +1,50 @@
-# netsys-atendimentos
-Registro de atendimentos, agenda de tarefas e histórico de clientes da NETSYS.
+# NETSYS · Registro de atendimentos
+
+Portal da equipe de suporte com três menus. **Atendimentos** mostra os registros por dia e permite lançar e editar atendimentos próprios. **Agenda** mostra as tarefas que a chefia programa para o suporte. **Clientes** permite cadastrar empresas e consultar seus históricos. As datas e os horários seguem o fuso de São Paulo.
+
+## Testar com dados fictícios
+
+Na raiz do projeto, rode:
+
+```sh
+python3 -m http.server 8000 --directory docs
+```
+
+Abra [http://localhost:8000](http://localhost:8000) e selecione **Abrir demonstração**. A demonstração abre com o perfil de chefia para testar o cadastro e a edição de tarefas. Os registros feitos nesse modo são salvos no navegador. Use dados de teste.
+
+## Conectar ao Supabase
+
+1. Em um projeto Supabase novo da empresa, execute `supabase/schema.sql` e depois `supabase/agenda.sql`, uma vez cada, no **SQL Editor**. Em um projeto que já usa a versão inicial, execute apenas `supabase/agenda.sql`. A migração preserva os registros de atendimento e os clientes.
+2. Nas configurações do Auth, mantenha o provedor de e-mail habilitado e desative o cadastro público de novos usuários.
+3. Em **Authentication → Users**, crie as contas da equipe com e-mail e senha por um processo interno. Depois registre o ID de cada conta em `team_members` com o nome a exibir no histórico. Use este modelo no SQL Editor, substituindo o UUID e o nome:
+
+   ```sql
+   insert into public.team_members (id, auth_user_id, name)
+   values (
+     '00000000-0000-0000-0000-000000000000',
+     '00000000-0000-0000-0000-000000000000',
+     'Nome do técnico'
+   );
+   ```
+
+4. Em `docs/config.js`, configure a URL HTTPS e a chave pública `sb_publishable_...` do projeto. Mantenha senhas e chaves secretas fora dos arquivos da aplicação. Ao conectar o Supabase, os dados da demonstração continuam locais e o portal passa a consultar o banco compartilhado.
+5. Para habilitar o cadastro e a edição de tarefas para a chefia, atualize o cadastro do membro:
+
+   ```sql
+   update public.team_members
+   set can_manage_agenda = true
+   where id = '00000000-0000-0000-0000-000000000000';
+   ```
+
+   Substitua o UUID pelo ID da conta escolhida. Os demais membros podem consultar a Agenda. Tarefas vencidas e pendentes continuam visíveis. As concluídas aparecem enquanto a data estiver no período atual ou futuro.
+6. Valide com uma conta de chefia, um técnico e uma conta fora da equipe. A chefia pode cadastrar, editar e concluir tarefas. O técnico pode consultá-las e editar seus próprios atendimentos. A conta fora da equipe e visitantes sem login ficam sem acesso aos registros.
+
+Para retirar um acesso e preservar o histórico, defina `active = false` para o técnico em `team_members`. O banco mantém o nome do autor associado aos registros.
+
+## Publicar o código no GitHub Pages
+
+Envie este projeto para o repositório escolhido pela NETSYS. Em **Settings → Pages**, selecione **Deploy from a branch** e a pasta **/docs** na branch principal. O conteúdo publicado é a interface. Os dados dos clientes ficam no Supabase e dependem das políticas do banco e da conta da equipe.
+
+- [Configuração de publicação no GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+- [Chaves públicas do Supabase](https://supabase.com/docs/guides/getting-started/api-keys)
+- [Políticas de acesso por linha no Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security)

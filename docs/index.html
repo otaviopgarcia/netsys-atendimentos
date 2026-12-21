@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#081d2d">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Atendimentos | NETSYS</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main id="access" class="access" hidden>
+    <section class="access-card" aria-labelledby="access-title">
+      <div class="access-brand"><span class="brand-mark" aria-hidden="true">N</span> NETSYS</div>
+      <h1 id="access-title">Atendimentos</h1>
+      <p id="access-description"></p>
+      <form id="login-form" hidden>
+        <label>E-mail da equipe<input name="email" type="email" autocomplete="username" required></label>
+        <label>Senha<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary" type="submit">Entrar</button>
+      </form>
+      <div id="demo-entry" hidden><button id="start-demo" class="primary" type="button">Abrir demonstração</button></div>
+      <button id="leave-access" class="secondary" type="button" hidden>Sair</button>
+      <p id="access-error" class="error" role="alert"></p>
+    </section>
+  </main>
+
+  <div id="workspace" class="workspace" hidden>
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">N</span><div><strong>NETSYS</strong><span>Atendimentos</span></div></div>
+      <nav aria-label="Menu principal">
+        <button type="button" data-view="atendimentos" aria-current="page">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 12h8m-8 5h6"/><rect x="8" y="2" width="8" height="5" rx="1"/></svg>
+          Atendimentos
+        </button>
+        <button type="button" data-view="agenda">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-13 5h2m4 0h2"/></svg>
+          Agenda
+        </button>
+        <button type="button" data-view="clientes">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4m-2-12a4 4 0 0 1 0 8"/><circle cx="9" cy="7" r="4"/></svg>
+          Clientes
+        </button>
+      </nav>
+      <div class="account">
+        <div class="account-mark" id="account-mark" aria-hidden="true"></div>
+        <div><strong id="account-name"></strong><button type="button" class="quiet" id="sign-out">Sair</button></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <p id="demo-note" class="demo-note" hidden>Demonstração · Dados fictícios salvos neste navegador.</p>
+      <header class="page-header">
+        <div><h1 id="heading" tabindex="-1">Atendimentos</h1><p id="subtitle">Acompanhe os atendimentos registrados por dia.</p></div>
+        <button type="button" id="new-attendance" class="primary"><span aria-hidden="true">+</span> Novo atendimento</button>
+        <button type="button" id="new-task" class="primary" hidden><span aria-hidden="true">+</span> Nova tarefa</button>
+      </header>
+      <div id="notice" role="status" class="notice" hidden></div>
+
+      <section id="attendance" aria-labelledby="heading">
+        <div class="panel date-panel">
+          <div><label for="agenda-date">Data dos atendimentos</label><div class="date-controls">
+            <button class="secondary icon-button" id="previous-day" type="button" aria-label="Dia anterior">‹</button>
+            <input id="agenda-date" type="date" required>
+            <button class="secondary icon-button" id="next-day" type="button" aria-label="Próximo dia">›</button>
+            <button class="secondary" id="today" type="button">Hoje</button>
+          </div></div>
+          <p id="long-date" class="long-date"></p>
+        </div>
+        <div id="daily-records" class="panel records" aria-live="polite"></div>
+      </section>
+
+      <section id="agenda" aria-labelledby="heading" hidden>
+        <div id="task-records" class="panel records" aria-live="polite"></div>
+      </section>
+
+      <section id="clients" aria-labelledby="heading" hidden>
+        <div id="client-list">
+          <div class="panel client-controls">
+            <label>Buscar cliente<input id="client-search" type="search" placeholder="Nome da empresa"></label>
+            <button class="secondary" id="new-client" type="button"><span aria-hidden="true">+</span> Novo cliente</button>
+          </div>
+          <div class="panel records" id="client-results"></div>
+        </div>
+        <div id="client-detail" hidden>
+          <button class="secondary" id="back-to-clients" type="button">Voltar para clientes</button>
+          <div id="client-history" class="panel records" aria-live="polite"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="editor-form">
+      <div class="dialog-head"><h2 id="editor-title"></h2><button id="close-editor" class="secondary icon-button" type="button" aria-label="Fechar">×</button></div>
+      <div id="client-fields" hidden><label>Nome da empresa<input name="client_name" maxlength="120"></label></div>
+      <div id="attendance-fields" class="fields" hidden>
+        <label>Cliente<select name="client_id"></select></label>
+        <div class="field-row"><label>Data<input name="attendance_date" type="date" min="1900-01-01" max="9999-12-31"></label><label>Horário<input name="attendance_time" type="time"></label></div>
+        <label>Resumo do atendimento<textarea name="summary" rows="4" maxlength="1000" placeholder="Descreva o que foi feito e as pendências, se houver."></textarea></label>
+        <label>Resultado<select name="status"><option value="resolvido">Resolvido</option><option value="pendente">Pendente</option></select></label>
+      </div>
+      <div id="task-fields" class="fields" hidden>
+        <label>Título<input name="task_title" maxlength="120"></label>
+        <div class="field-row">
+          <label>Data<input name="task_date" type="date" min="1900-01-01" max="9999-12-31"></label>
+          <label>Horário (opcional)<input name="task_time" type="time" data-optional></label>
+        </div>
+        <label>Descrição (opcional)<textarea name="task_description" rows="4" maxlength="1000" data-optional></textarea></label>
+        <label>Situação<select name="task_status"><option value="pendente">Pendente</option><option value="concluida">Concluída</option></select></label>
+      </div>
+      <p id="editor-error" class="error" role="alert"></p>
+      <div class="dialog-actions"><button id="cancel-editor" class="secondary" type="button">Cancelar</button><button class="primary" type="submit">Salvar</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
