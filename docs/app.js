@@ -1,5 +1,5 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js';
-import { connect, demoData, demoUser } from './data.js?v=agenda-executor';
+import { connect, demoData, demoUser } from './data.js?v=atendimento-executor';
 
 const $ = (id) => document.getElementById(id);
 const dateFormatter = new Intl.DateTimeFormat('en-CA', {
@@ -64,6 +64,7 @@ function showAccess(message, options = {}) {
   if (editor.open) editor.close();
   form.reset();
   fields.client_id.replaceChildren();
+  fields.attendance_performed_by.replaceChildren();
   fields.task_performed_by.replaceChildren();
   for (const id of ['daily-records', 'task-records', 'client-history', 'client-results', 'account-name', 'account-mark']) {
     $(id).replaceChildren();
@@ -197,7 +198,7 @@ function renderRecords(target, records, history) {
     }
     main.append(
       element('p', 'summary', record.summary),
-      element('small', '', record.team_members?.name ?? (record.author_id === demoUser.id ? demoUser.name : 'Técnico')),
+      element('small', '', 'Atendido por ' + (record.performer?.name ?? record.author?.name ?? 'membro da equipe')),
     );
     const end = element('div', 'record-end');
     const pending = record.status === 'pendente';
@@ -292,10 +293,10 @@ async function loadView() {
     if (isAgenda) {
       const [tasks, performers] = await Promise.all([
         store.tasks(today()),
-        user.can_manage_agenda ? store.taskPerformers() : [],
+        user.can_manage_agenda ? store.activeMembers() : [],
       ]);
       if (version !== loadVersion) return;
-      taskPerformers = [...performers].sort((first, second) => byName.compare(first.name, second.name));
+      taskPerformers = performers;
       $('new-task').disabled = false;
       renderTasks(target, tasks);
       return;
@@ -337,7 +338,48 @@ function openClient() {
   fields.client_name.focus();
 }
 
-function openAttendance(record = null) {
+function fillMemberOptions(select, members, selectedId = '', selectedName) {
+  const options = [];
+  if (!select.required) {
+    const unrecorded = element('option', '', 'Ainda não informado');
+    unrecorded.value = '';
+    options.push(unrecorded);
+  }
+  const choices = [...members];
+  if (selectedId && !choices.some(({ id }) => id === selectedId)) {
+    choices.push({ id: selectedId, name: selectedName ?? 'Membro da equipe' });
+  }
+  for (const member of choices.sort((first, second) => byName.compare(first.name, second.name))) {
+    const option = element('option', '', member.name);
+    option.value = member.id;
+    options.push(option);
+  }
+  select.replaceChildren(...options);
+  select.value = selectedId;
+}
+
+async function openAttendance(record = null) {
+  const trigger = $('new-attendance');
+  if (!user || editor.open || trigger.disabled) return;
+  const member = user;
+  const currentView = view;
+  const currentClient = selectedClient;
+  trigger.disabled = true;
+  let members;
+  try {
+    const [loadedClients, loadedMembers] = await Promise.all([
+      clients.length ? clients : store.clients(),
+      store.activeMembers(),
+    ]);
+    if (user !== member || view !== currentView || selectedClient !== currentClient) return;
+    clients = [...loadedClients].sort((first, second) => byName.compare(first.name, second.name));
+    members = loadedMembers;
+  } catch {
+    if (user === member && view === currentView) showNotice('Não foi possível carregar os clientes e a equipe. Tente novamente.');
+    return;
+  } finally {
+    trigger.disabled = false;
+  }
   if (!clients.length) {
     openClient();
     $('editor-error').textContent = 'Cadastre o cliente para registrar o atendimento.';
@@ -355,6 +397,8 @@ function openAttendance(record = null) {
     fields.client_id.append(option);
   }
   fields.client_id.value = record?.client_id ?? selectedClient?.id ?? '';
+  fillMemberOptions(fields.attendance_performed_by, members, record?.performed_by ?? record?.author_id ?? member.id,
+    record?.performer?.name ?? record?.author?.name ?? member.name);
   fields.attendance_date.value = record?.attendance_date ?? (view === 'atendimentos' ? agendaDate.value || today() : today());
   fields.attendance_time.value = record?.attendance_time.slice(0, 5) ?? timeFormatter.format(new Date());
   fields.summary.value = record?.summary ?? '';
@@ -374,20 +418,7 @@ function openTask(task = null) {
   fields.task_time.value = task?.task_time?.slice(0, 5) ?? '';
   fields.task_title.value = task?.title ?? '';
   fields.task_description.value = task?.description ?? '';
-  const unrecorded = element('option', '', 'Ainda não informado');
-  unrecorded.value = '';
-  fields.task_performed_by.replaceChildren(unrecorded);
-  for (const member of taskPerformers) {
-    const option = element('option', '', member.name);
-    option.value = member.id;
-    fields.task_performed_by.append(option);
-  }
-  if (task?.performed_by && !taskPerformers.some(({ id }) => id === task.performed_by)) {
-    const previous = element('option', '', task.performer?.name ?? 'Membro da equipe');
-    previous.value = task.performed_by;
-    fields.task_performed_by.append(previous);
-  }
-  fields.task_performed_by.value = task?.performed_by ?? '';
+  fillMemberOptions(fields.task_performed_by, taskPerformers, task?.performed_by ?? '', task?.performer?.name);
   fields.task_status.value = task?.status ?? 'pendente';
   editor.showModal();
   fields.task_title.focus();
@@ -412,6 +443,7 @@ form.addEventListener('submit', async (event) => {
   }
   const values = {
     client_id: fields.client_id.value,
+    performed_by: fields.attendance_performed_by.value,
     attendance_date: fields.attendance_date.value,
     attendance_time: fields.attendance_time.value,
     summary,
@@ -468,25 +500,7 @@ $('client-search').addEventListener('input', renderClients);
 $('back-to-clients').addEventListener('click', () => navigate('clientes', null, true));
 $('new-client').addEventListener('click', openClient);
 $('new-task').addEventListener('click', () => openTask());
-$('new-attendance').addEventListener('click', async () => {
-  if (clients.length) {
-    openAttendance();
-    return;
-  }
-  const memberId = user?.id;
-  const trigger = $('new-attendance');
-  trigger.disabled = true;
-  try {
-    const loadedClients = await store.clients();
-    if (user?.id !== memberId) return;
-    clients = loadedClients.sort((a, b) => byName.compare(a.name, b.name));
-    openAttendance();
-  } catch {
-    showNotice('Não foi possível carregar os clientes. Tente novamente.');
-  } finally {
-    trigger.disabled = false;
-  }
-});
+$('new-attendance').addEventListener('click', () => openAttendance());
 $('sign-out').addEventListener('click', signOut);
 $('leave-access').addEventListener('click', signOut);
 $('start-demo').addEventListener('click', () => {

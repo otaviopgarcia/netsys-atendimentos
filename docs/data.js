@@ -33,14 +33,20 @@ export function demoData(today) {
   return {
     async clients() { return read().clients; },
     async records(field, value) {
-      return read().records.filter((record) => record[field] === value);
+      return read().records
+        .filter((record) => record[field] === value)
+        .map((record) => ({
+          ...record,
+          author: members.find((member) => member.id === record.author_id),
+          performer: members.find((member) => member.id === record.performed_by),
+        }));
     },
     async tasks(since) {
       return read().tasks
         .filter((task) => task.task_date >= since || task.status === 'pendente')
         .map((task) => ({ ...task, performer: members.find((member) => member.id === task.performed_by) }));
     },
-    async taskPerformers() { return members; },
+    async activeMembers() { return members; },
     async saveTask(values, id) {
       const data = read();
       const tasks = id
@@ -96,7 +102,8 @@ export async function connect(url, key) {
     },
     async records(field, value) {
       return allRows(() => supabase.from('attendances')
-        .select('id,client_id,attendance_date,attendance_time,summary,status,author_id,team_members(name)')
+        .select('id,client_id,attendance_date,attendance_time,summary,status,author_id,performed_by,' +
+          'author:team_members!attendances_author_id_fkey(name),performer:team_members!attendances_performed_by_fkey(name)')
         .eq(field, value));
     },
     async tasks(since) {
@@ -104,7 +111,7 @@ export async function connect(url, key) {
         .select('id,title,task_date,task_time,description,status,performed_by,performer:team_members!agenda_tasks_performed_by_fkey(name)')
         .or('task_date.gte.' + since + ',status.eq.pendente'));
     },
-    async taskPerformers() {
+    async activeMembers() {
       return allRows(() => supabase.from('team_members').select('id,name').eq('active', true));
     },
     async saveTask(values, id) {

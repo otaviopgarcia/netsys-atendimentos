@@ -14,7 +14,7 @@ Abra [http://localhost:8000](http://localhost:8000) e selecione **Abrir demonstr
 
 ## Conectar ao Supabase
 
-1. No **SQL Editor**, aplique os arquivos de `supabase/` nesta ordem: `schema.sql`, `agenda.sql` e `agenda-executor.sql`. Execute apenas os arquivos ainda não aplicados. Se a Agenda já estiver configurada, falta somente `agenda-executor.sql`. A coluna de execução começa vazia nas tarefas existentes.
+1. No **SQL Editor**, aplique os arquivos de `supabase/` nesta ordem: `schema.sql`, `agenda.sql`, `agenda-executor.sql` e `atendimento-executor.sql`. Execute apenas os arquivos ainda não aplicados. Os atendimentos existentes continuam exibindo quem os lançou até que o autor informe quem atendeu.
 2. Nas configurações do Auth, mantenha o provedor de e-mail habilitado e desative o cadastro público de novos usuários.
 3. Em **Authentication → Users**, crie as contas da equipe com e-mail e senha por um processo interno. Depois registre o ID de cada conta em `team_members` com o nome a exibir no histórico. Use este modelo no SQL Editor, substituindo o UUID e o nome:
 
@@ -37,7 +37,7 @@ Abra [http://localhost:8000](http://localhost:8000) e selecione **Abrir demonstr
    ```
 
    Substitua o UUID pelo ID da conta escolhida. Os demais membros podem consultar a Agenda. Tarefas vencidas e pendentes continuam visíveis. As concluídas aparecem enquanto a data estiver no período atual ou futuro.
-6. Valide com uma conta de chefia, um técnico e uma conta fora da equipe. A chefia pode cadastrar, editar e concluir tarefas, além de alterar **Quem fez**. O técnico pode consultar as tarefas e quem as executou, além de editar seus próprios atendimentos. A conta fora da equipe e visitantes sem login ficam sem acesso aos registros.
+6. Valide com uma conta de chefia, um técnico e uma conta fora da equipe. A chefia pode cadastrar, editar e concluir tarefas, além de alterar **Quem fez**. O técnico pode consultar as tarefas e quem as executou, cadastrar atendimentos e ajustar **Quem atendeu** nos lançamentos que fez. O sistema guarda a autoria do lançamento. A conta fora da equipe e visitantes sem login ficam sem acesso aos registros.
 
 Para retirar um acesso e preservar o histórico, defina `active = false` para o técnico em `team_members`. O banco mantém o nome do autor associado aos registros.
 
