@@ -10,7 +10,7 @@ Na raiz do projeto, rode:
 python3 -m http.server 8000 --directory docs
 ```
 
-Abra [http://localhost:8000](http://localhost:8000) e selecione **Abrir demonstração**. A demonstração abre com o perfil de chefia para testar o cadastro e a edição de tarefas. Os registros feitos nesse modo são salvos no navegador. Use dados de teste.
+Para testar com dados fictícios, deixe os dois valores de `docs/config.js` vazios na sua cópia local. Abra [http://localhost:8000](http://localhost:8000) e selecione **Abrir demonstração**. A demonstração abre com o perfil de chefia para testar o cadastro e a edição de tarefas. Os registros feitos nesse modo são salvos no navegador. Use dados de teste.
 
 ## Conectar ao Supabase
 

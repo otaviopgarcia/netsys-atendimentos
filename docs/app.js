@@ -1,4 +1,4 @@
-import { supabaseUrl, supabasePublishableKey } from './config.js';
+import { supabaseUrl, supabasePublishableKey } from './config.js?v=supabase';
 import { connect, demoData, demoUser, saoPauloDate } from './data.js?v=agenda-conclusoes';
 
 const $ = (id) => document.getElementById(id);
