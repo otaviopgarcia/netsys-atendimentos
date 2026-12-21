@@ -1,5 +1,13 @@
 const localKey = 'netsys-atendimentos-demo-v1';
 export const demoUser = { id: 'demo', name: 'Chefia de teste', can_manage_agenda: true };
+const dateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+export function saoPauloDate(date = new Date()) {
+  const parts = Object.fromEntries(dateFormatter.formatToParts(date).map(({ type, value }) => [type, value]));
+  return [parts.year, parts.month, parts.day].join('-');
+}
 
 export function demoData(today) {
   const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
@@ -30,6 +38,11 @@ export function demoData(today) {
     localStorage.setItem(localKey, JSON.stringify(data));
   }
 
+  function tasksMatching(predicate) {
+    return read().tasks.filter(predicate)
+      .map((task) => ({ ...task, performer: members.find((member) => member.id === task.performed_by) }));
+  }
+
   return {
     async clients() { return read().clients; },
     async records(field, value) {
@@ -41,17 +54,24 @@ export function demoData(today) {
           performer: members.find((member) => member.id === record.performed_by),
         }));
     },
-    async tasks(since) {
-      return read().tasks
-        .filter((task) => task.task_date >= since || task.status === 'pendente')
-        .map((task) => ({ ...task, performer: members.find((member) => member.id === task.performed_by) }));
+    async tasks() {
+      return tasksMatching((task) => task.status === 'pendente');
+    },
+    async completedTasks(date) {
+      return tasksMatching((task) => task.status === 'concluida' &&
+        (task.completed_at ? saoPauloDate(new Date(task.completed_at)) : task.task_date) === date);
     },
     async activeMembers() { return members; },
     async saveTask(values, id) {
       const data = read();
+      const existing = data.tasks.find((task) => task.id === id);
+      const completedAt = values.status !== 'concluida' ? null
+        : existing?.status === 'concluida' ? existing.completed_at ?? null
+        : new Date().toISOString();
+      const updated = { ...values, completed_at: completedAt };
       const tasks = id
-        ? data.tasks.map((task) => task.id === id ? { ...task, ...values } : task)
-        : [...data.tasks, { ...values, id: crypto.randomUUID() }];
+        ? data.tasks.map((task) => task.id === id ? { ...task, ...updated } : task)
+        : [...data.tasks, { ...updated, id: crypto.randomUUID() }];
       write({ ...data, tasks });
     },
     async addClient(name) {
@@ -92,6 +112,11 @@ export async function connect(url, key) {
       if (page.length < pageSize) return data;
     }
   }
+  function taskQuery() {
+    return supabase.from('agenda_tasks')
+      .select('id,title,task_date,task_time,description,status,performed_by,completed_at,performer:team_members!agenda_tasks_performed_by_fkey(name)');
+  }
+
   return {
     auth: supabase.auth,
     async member(id) {
@@ -106,10 +131,11 @@ export async function connect(url, key) {
           'author:team_members!attendances_author_id_fkey(name),performer:team_members!attendances_performed_by_fkey(name)')
         .eq(field, value));
     },
-    async tasks(since) {
-      return allRows(() => supabase.from('agenda_tasks')
-        .select('id,title,task_date,task_time,description,status,performed_by,performer:team_members!agenda_tasks_performed_by_fkey(name)')
-        .or('task_date.gte.' + since + ',status.eq.pendente'));
+    async tasks() {
+      return allRows(() => taskQuery().eq('status', 'pendente'));
+    },
+    async completedTasks(date) {
+      return allRows(() => taskQuery().eq('status', 'concluida').eq('completed_on', date));
     },
     async activeMembers() {
       return allRows(() => supabase.from('team_members').select('id,name').eq('active', true));

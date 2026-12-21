@@ -7,7 +7,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Atendimentos | NETSYS</title>
   <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.js?v=atendimento-executor"></script>
+  <script type="module" src="./app.js?v=agenda-conclusoes"></script>
 </head>
 <body>
   <main id="access" class="access" hidden>
@@ -52,7 +52,7 @@
     <main class="main">
       <p id="demo-note" class="demo-note" hidden>Demonstração · Dados fictícios salvos neste navegador.</p>
       <header class="page-header">
-        <div><h1 id="heading" tabindex="-1">Atendimentos</h1><p id="subtitle">Acompanhe os atendimentos registrados por dia.</p></div>
+        <div><h1 id="heading" tabindex="-1">Atendimentos</h1><p id="subtitle">Consulte os atendimentos e as tarefas concluídas por dia.</p></div>
         <button type="button" id="new-attendance" class="primary"><span aria-hidden="true">+</span> Novo atendimento</button>
         <button type="button" id="new-task" class="primary" hidden><span aria-hidden="true">+</span> Nova tarefa</button>
       </header>
@@ -69,6 +69,7 @@
           <p id="long-date" class="long-date"></p>
         </div>
         <div id="daily-records" class="panel records" aria-live="polite"></div>
+        <div id="completed-tasks" class="panel records" aria-live="polite" hidden></div>
       </section>
 
       <section id="agenda" aria-labelledby="heading" hidden>

@@ -1,10 +1,7 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js';
-import { connect, demoData, demoUser } from './data.js?v=atendimento-executor';
+import { connect, demoData, demoUser, saoPauloDate } from './data.js?v=agenda-conclusoes';
 
 const $ = (id) => document.getElementById(id);
-const dateFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
-});
 const timeFormatter = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
@@ -26,11 +23,6 @@ let selectedClient = null;
 let editingId = null;
 let loadVersion = 0;
 let sessionVersion = 0;
-
-function today() {
-  const parts = Object.fromEntries(dateFormatter.formatToParts(new Date()).map(({ type, value }) => [type, value]));
-  return [parts.year, parts.month, parts.day].join('-');
-}
 
 function shortDate(date) {
   return date.split('-').reverse().join('/');
@@ -66,7 +58,7 @@ function showAccess(message, options = {}) {
   fields.client_id.replaceChildren();
   fields.attendance_performed_by.replaceChildren();
   fields.task_performed_by.replaceChildren();
-  for (const id of ['daily-records', 'task-records', 'client-history', 'client-results', 'account-name', 'account-mark']) {
+  for (const id of ['daily-records', 'task-records', 'completed-tasks', 'client-history', 'client-results', 'account-name', 'account-mark']) {
     $(id).replaceChildren();
   }
   $('heading').textContent = 'Atendimentos';
@@ -87,7 +79,7 @@ function showWorkspace(member, demo = false) {
   $('account-name').textContent = member.name;
   $('account-mark').textContent = initials(member.name);
   $('demo-note').hidden = !demo;
-  agendaDate.value = today();
+  agendaDate.value = saoPauloDate();
   $('client-search').value = '';
   navigate('atendimentos');
 }
@@ -146,8 +138,8 @@ function navigate(nextView, client = null, focus = false) {
     else tab.removeAttribute('aria-current');
   }
   const [heading, subtitle] = {
-    atendimentos: ['Atendimentos', 'Acompanhe os atendimentos registrados por dia.'],
-    agenda: ['Agenda', 'Consulte as tarefas programadas para o suporte.'],
+    atendimentos: ['Atendimentos', 'Consulte os atendimentos e as tarefas concluídas por dia.'],
+    agenda: ['Agenda', 'Consulte as tarefas pendentes do suporte.'],
     clientes: ['Clientes', 'Encontre um cliente para consultar seu histórico.'],
   }[view];
   $('heading').textContent = client?.name ?? heading;
@@ -158,7 +150,7 @@ function navigate(nextView, client = null, focus = false) {
 }
 
 function shiftDay(amount) {
-  const date = new Date(agendaDate.value ? agendaDate.valueAsNumber : Date.parse(today()));
+  const date = new Date(agendaDate.value ? agendaDate.valueAsNumber : Date.parse(saoPauloDate()));
   date.setUTCDate(date.getUTCDate() + amount);
   agendaDate.valueAsNumber = date.getTime();
   void loadView();
@@ -238,32 +230,41 @@ function renderClients() {
   target.append(list);
 }
 
-function renderTasks(target, tasks) {
+function renderTasks(target, tasks, completed = false) {
   const header = element('div', 'record-head');
-  header.append(element('h2', '', 'Tarefas do suporte'), element('p', '', tasks.length === 1 ? '1 tarefa' : tasks.length + ' tarefas'));
+  header.append(element('h2', '', completed ? 'Tarefas concluídas' : 'Tarefas do suporte'),
+    element('p', '', tasks.length === 1 ? '1 tarefa' : tasks.length + ' tarefas'));
   target.replaceChildren(header);
   if (!tasks.length) {
     target.append(element('p', 'empty', 'Nenhuma tarefa na agenda.'));
     return;
   }
   const list = element('ul', 'record-list');
-  const ordered = [...tasks].sort((first, second) =>
-    first.task_date.localeCompare(second.task_date)
-    || (first.task_time ?? '24:00').localeCompare(second.task_time ?? '24:00')
+  const ordered = [...tasks].sort((first, second) => (completed
+    ? (second.completed_at ?? '').localeCompare(first.completed_at ?? '')
+    : first.task_date.localeCompare(second.task_date)
+      || (first.task_time ?? '24:00').localeCompare(second.task_time ?? '24:00'))
     || byName.compare(first.title, second.title),
   );
-  const currentDate = today();
+  const currentDate = saoPauloDate();
   for (const task of ordered) {
     const li = element('li', 'record');
     const time = element('time', '', shortDate(task.task_date));
-    const clock = task.task_time?.slice(0, 5);
-    time.dateTime = clock ? task.task_date + 'T' + clock : task.task_date;
-    if (clock) time.append(element('span', '', clock));
+    time.dateTime = task.task_date;
+    if (completed && task.completed_at) {
+      time.textContent = timeFormatter.format(new Date(task.completed_at));
+      time.dateTime = task.completed_at;
+    } else if (completed) {
+      time.append(element('span', '', 'Data prevista'));
+    } else if (task.task_time) {
+      const clock = task.task_time.slice(0, 5);
+      time.dateTime += 'T' + clock;
+      time.append(element('span', '', clock));
+    }
     const main = element('div', 'record-main');
     main.append(element('strong', '', task.title));
     if (task.description) main.append(element('p', 'summary', task.description));
     if (task.performer?.name) main.append(element('small', '', 'Feita por ' + task.performer.name));
-    const completed = task.status === 'concluida';
     const status = completed ? 'Concluída' : task.task_date < currentDate ? 'Atrasada' : 'Pendente';
     const end = element('div', 'record-end');
     end.append(element('span', completed ? 'status resolvido' : 'status pendente', status));
@@ -282,6 +283,7 @@ async function loadView() {
   const isAgenda = view === 'agenda';
   const target = isAgenda ? $('task-records') : isAttendance ? $('daily-records') : history ? $('client-history') : $('client-results');
   const date = agendaDate.value;
+  if (isAttendance) $('completed-tasks').hidden = true;
   if (isAttendance && !date) {
     $('long-date').textContent = '';
     target.replaceChildren(element('p', 'empty', 'Selecione uma data.'));
@@ -292,7 +294,7 @@ async function loadView() {
   try {
     if (isAgenda) {
       const [tasks, performers] = await Promise.all([
-        store.tasks(today()),
+        store.tasks(),
         user.can_manage_agenda ? store.activeMembers() : [],
       ]);
       if (version !== loadVersion) return;
@@ -301,12 +303,20 @@ async function loadView() {
       renderTasks(target, tasks);
       return;
     }
-    const [loadedClients, records] = await Promise.all([
+    const [loadedClients, records, completed, performers] = await Promise.all([
       store.clients(),
       isAttendance ? store.records('attendance_date', date) : history ? store.records('client_id', history.id) : [],
+      isAttendance ? store.completedTasks(date) : [],
+      isAttendance && user.can_manage_agenda ? store.activeMembers() : [],
     ]);
     if (version !== loadVersion) return;
     clients = loadedClients.sort((a, b) => byName.compare(a.name, b.name));
+    if (isAttendance) {
+      taskPerformers = performers;
+      const completedPanel = $('completed-tasks');
+      if (completed.length) renderTasks(completedPanel, completed, true);
+      completedPanel.hidden = completed.length === 0;
+    }
     if (isAttendance || history) renderRecords(target, records, history);
     else renderClients();
   } catch {
@@ -399,7 +409,7 @@ async function openAttendance(record = null) {
   fields.client_id.value = record?.client_id ?? selectedClient?.id ?? '';
   fillMemberOptions(fields.attendance_performed_by, members, record?.performed_by ?? record?.author_id ?? member.id,
     record?.performer?.name ?? record?.author?.name ?? member.name);
-  fields.attendance_date.value = record?.attendance_date ?? (view === 'atendimentos' ? agendaDate.value || today() : today());
+  fields.attendance_date.value = record?.attendance_date ?? (view === 'atendimentos' ? agendaDate.value || saoPauloDate() : saoPauloDate());
   fields.attendance_time.value = record?.attendance_time.slice(0, 5) ?? timeFormatter.format(new Date());
   fields.summary.value = record?.summary ?? '';
   fields.status.value = record?.status ?? 'resolvido';
@@ -412,7 +422,7 @@ function openTask(task = null) {
   if (!user?.can_manage_agenda) return;
   openEditor('task', task ? 'Editar tarefa' : 'Nova tarefa');
   editingId = task?.id ?? null;
-  const date = today();
+  const date = saoPauloDate();
   fields.task_date.min = task?.task_date && task.task_date < date ? task.task_date : date;
   fields.task_date.value = task?.task_date ?? date;
   fields.task_time.value = task?.task_time?.slice(0, 5) ?? '';
@@ -430,6 +440,7 @@ form.addEventListener('submit', async (event) => {
   const memberId = user.id;
   const isClient = form.dataset.kind === 'client';
   const isTask = form.dataset.kind === 'task';
+  const taskStatus = fields.task_status.value;
   if (isTask && !user.can_manage_agenda) return;
   const name = fields.client_name.value.trim();
   const summary = fields.summary.value.trim();
@@ -458,7 +469,7 @@ form.addEventListener('submit', async (event) => {
       await store.saveTask({
         title: taskTitle, task_date: fields.task_date.value, task_time: fields.task_time.value || null,
         performed_by: fields.task_performed_by.value || null,
-        description: fields.task_description.value.trim(), status: fields.task_status.value,
+        description: fields.task_description.value.trim(), status: taskStatus,
       }, editingId);
     } else if (!isClient) {
       await store.saveRecord(values, editingId);
@@ -477,7 +488,14 @@ form.addEventListener('submit', async (event) => {
         void loadView();
       }
     }
-    showNotice(isClient ? 'Cliente cadastrado.' : isTask ? 'Tarefa salva.' : 'Atendimento salvo.');
+    let message = 'Atendimento salvo.';
+    if (isClient) message = 'Cliente cadastrado.';
+    if (isTask) {
+      message = taskStatus === 'concluida'
+        ? 'Tarefa concluída. Consulte em Atendimentos.'
+        : view === 'atendimentos' ? 'Tarefa retornou à Agenda.' : 'Tarefa salva.';
+    }
+    showNotice(message);
   } catch (error) {
     if (user?.id === memberId) {
       $('editor-error').textContent = error.code === '23505' && isClient
@@ -494,7 +512,7 @@ for (const id of ['close-editor', 'cancel-editor']) $(id).addEventListener('clic
 for (const tab of document.querySelectorAll('[data-view]')) tab.addEventListener('click', () => navigate(tab.dataset.view, null, true));
 $('previous-day').addEventListener('click', () => shiftDay(-1));
 $('next-day').addEventListener('click', () => shiftDay(1));
-$('today').addEventListener('click', () => { agendaDate.value = today(); void loadView(); });
+$('today').addEventListener('click', () => { agendaDate.value = saoPauloDate(); void loadView(); });
 agendaDate.addEventListener('change', loadView);
 $('client-search').addEventListener('input', renderClients);
 $('back-to-clients').addEventListener('click', () => navigate('clientes', null, true));
@@ -504,7 +522,7 @@ $('new-attendance').addEventListener('click', () => openAttendance());
 $('sign-out').addEventListener('click', signOut);
 $('leave-access').addEventListener('click', signOut);
 $('start-demo').addEventListener('click', () => {
-  store = demoData(today());
+  store = demoData(saoPauloDate());
   showWorkspace(demoUser, true);
 });
 
