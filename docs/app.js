@@ -20,6 +20,7 @@ const agendaDate = $('agenda-date');
 let store;
 let user;
 let clients = [];
+let taskPerformers = [];
 let view = 'atendimentos';
 let selectedClient = null;
 let editingId = null;
@@ -56,12 +57,14 @@ function initials(name) {
 function showAccess(message, options = {}) {
   user = null;
   clients = [];
+  taskPerformers = [];
   selectedClient = null;
   editingId = null;
   loadVersion++;
   if (editor.open) editor.close();
   form.reset();
   fields.client_id.replaceChildren();
+  fields.task_performed_by.replaceChildren();
   for (const id of ['daily-records', 'task-records', 'client-history', 'client-results', 'account-name', 'account-mark']) {
     $(id).replaceChildren();
   }
@@ -134,6 +137,7 @@ function navigate(nextView, client = null, focus = false) {
   $('clients').hidden = view !== 'clientes';
   $('new-attendance').hidden = view === 'agenda';
   $('new-task').hidden = view !== 'agenda' || !user?.can_manage_agenda;
+  $('new-task').disabled = view === 'agenda';
   $('client-list').hidden = Boolean(client);
   $('client-detail').hidden = !client;
   for (const tab of document.querySelectorAll('[data-view]')) {
@@ -257,6 +261,7 @@ function renderTasks(target, tasks) {
     const main = element('div', 'record-main');
     main.append(element('strong', '', task.title));
     if (task.description) main.append(element('p', 'summary', task.description));
+    if (task.performer?.name) main.append(element('small', '', 'Feita por ' + task.performer.name));
     const completed = task.status === 'concluida';
     const status = completed ? 'Concluída' : task.task_date < currentDate ? 'Atrasada' : 'Pendente';
     const end = element('div', 'record-end');
@@ -285,8 +290,14 @@ async function loadView() {
   target.replaceChildren(element('p', 'empty', 'Carregando…'));
   try {
     if (isAgenda) {
-      const tasks = await store.tasks(today());
-      if (version === loadVersion) renderTasks(target, tasks);
+      const [tasks, performers] = await Promise.all([
+        store.tasks(today()),
+        user.can_manage_agenda ? store.taskPerformers() : [],
+      ]);
+      if (version !== loadVersion) return;
+      taskPerformers = [...performers].sort((first, second) => byName.compare(first.name, second.name));
+      $('new-task').disabled = false;
+      renderTasks(target, tasks);
       return;
     }
     const [loadedClients, records] = await Promise.all([
@@ -363,6 +374,20 @@ function openTask(task = null) {
   fields.task_time.value = task?.task_time?.slice(0, 5) ?? '';
   fields.task_title.value = task?.title ?? '';
   fields.task_description.value = task?.description ?? '';
+  const unrecorded = element('option', '', 'Ainda não informado');
+  unrecorded.value = '';
+  fields.task_performed_by.replaceChildren(unrecorded);
+  for (const member of taskPerformers) {
+    const option = element('option', '', member.name);
+    option.value = member.id;
+    fields.task_performed_by.append(option);
+  }
+  if (task?.performed_by && !taskPerformers.some(({ id }) => id === task.performed_by)) {
+    const previous = element('option', '', task.performer?.name ?? 'Membro da equipe');
+    previous.value = task.performed_by;
+    fields.task_performed_by.append(previous);
+  }
+  fields.task_performed_by.value = task?.performed_by ?? '';
   fields.task_status.value = task?.status ?? 'pendente';
   editor.showModal();
   fields.task_title.focus();
@@ -400,6 +425,7 @@ form.addEventListener('submit', async (event) => {
     if (isTask) {
       await store.saveTask({
         title: taskTitle, task_date: fields.task_date.value, task_time: fields.task_time.value || null,
+        performed_by: fields.task_performed_by.value || null,
         description: fields.task_description.value.trim(), status: fields.task_status.value,
       }, editingId);
     } else if (!isClient) {

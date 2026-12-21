@@ -3,6 +3,7 @@ export const demoUser = { id: 'demo', name: 'Chefia de teste', can_manage_agenda
 
 export function demoData(today) {
   const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
+  const members = [demoUser, { id: 'demo-ana', name: 'Ana (teste)' }, { id: 'demo-rafael', name: 'Rafael (teste)' }];
   const clients = [
     { id: 'demo-1', name: 'Comercial Aurora' },
     { id: 'demo-2', name: 'Mercado Horizonte' },
@@ -35,8 +36,11 @@ export function demoData(today) {
       return read().records.filter((record) => record[field] === value);
     },
     async tasks(since) {
-      return read().tasks.filter((task) => task.task_date >= since || task.status === 'pendente');
+      return read().tasks
+        .filter((task) => task.task_date >= since || task.status === 'pendente')
+        .map((task) => ({ ...task, performer: members.find((member) => member.id === task.performed_by) }));
     },
+    async taskPerformers() { return members; },
     async saveTask(values, id) {
       const data = read();
       const tasks = id
@@ -96,8 +100,12 @@ export async function connect(url, key) {
         .eq(field, value));
     },
     async tasks(since) {
-      return allRows(() => supabase.from('agenda_tasks').select('id,title,task_date,task_time,description,status')
+      return allRows(() => supabase.from('agenda_tasks')
+        .select('id,title,task_date,task_time,description,status,performed_by,performer:team_members!agenda_tasks_performed_by_fkey(name)')
         .or('task_date.gte.' + since + ',status.eq.pendente'));
+    },
+    async taskPerformers() {
+      return allRows(() => supabase.from('team_members').select('id,name').eq('active', true));
     },
     async saveTask(values, id) {
       const tasks = supabase.from('agenda_tasks');
