@@ -1,5 +1,5 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js';
-import { connect, demoData, demoUser } from './data.js';
+import { connect, demoData, demoUser } from './data.js?v=agenda-executor';
 
 const $ = (id) => document.getElementById(id);
 const dateFormatter = new Intl.DateTimeFormat('en-CA', {
