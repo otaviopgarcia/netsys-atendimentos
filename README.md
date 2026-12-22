@@ -14,7 +14,7 @@ Para testar com dados fictícios, deixe os dois valores de `docs/config.js` vazi
 
 ## Conectar ao Supabase
 
-1. No **SQL Editor**, aplique os arquivos de `supabase/` nesta ordem: `schema.sql`, `agenda.sql`, `agenda-executor.sql`, `atendimento-executor.sql` e `agenda-conclusoes.sql`. Execute apenas os arquivos ainda não aplicados. Os atendimentos existentes continuam exibindo quem os lançou até que o autor informe quem atendeu.
+1. No **SQL Editor**, aplique os arquivos de `supabase/` nesta ordem: `schema.sql`, `agenda.sql`, `agenda-executor.sql`, `atendimento-executor.sql`, `agenda-conclusoes.sql` e `login-usuario.sql`. Execute apenas os arquivos ainda não aplicados. Os atendimentos existentes continuam exibindo quem os lançou até que o autor informe quem atendeu.
 2. Nas configurações do Auth, mantenha o provedor de e-mail habilitado e desative o cadastro público de novos usuários.
 3. Em **Authentication → Users**, crie as contas da equipe com e-mail e senha por um processo interno. Depois registre o ID de cada conta em `team_members` com o nome a exibir no histórico. Use este modelo no SQL Editor, substituindo o UUID e o nome:
 
@@ -28,7 +28,8 @@ Para testar com dados fictícios, deixe os dois valores de `docs/config.js` vazi
    ```
 
 4. Em `docs/config.js`, configure a URL HTTPS e a chave pública `sb_publishable_...` do projeto. Mantenha senhas e chaves secretas fora dos arquivos da aplicação. Ao conectar o Supabase, os dados da demonstração continuam locais e o portal passa a consultar o banco compartilhado.
-5. Para habilitar o cadastro e a edição de tarefas para a chefia, atualize o cadastro do membro:
+5. Para habilitar o acesso pelo nome de usuário, publique `supabase/functions/portal-login/index.ts` como a Edge Function `portal-login`. Desative a verificação de JWT no gateway apenas para essa função, pois o formulário ainda está sem sessão quando a chama. A função autentica a senha pelo Supabase Auth. Em `team_members.login_name`, atribua um nome único em minúsculas ao membro. O campo **Usuário** também aceita o e-mail já cadastrado.
+6. Para habilitar o cadastro e a edição de tarefas para a chefia, atualize o cadastro do membro:
 
    ```sql
    update public.team_members
@@ -37,7 +38,7 @@ Para testar com dados fictícios, deixe os dois valores de `docs/config.js` vazi
    ```
 
    Substitua o UUID pelo ID da conta escolhida. Os demais membros podem consultar a Agenda. As tarefas pendentes permanecem nela mesmo quando atrasadas. Ao concluir uma tarefa, ela aparece em **Atendimentos → Tarefas concluídas** no dia da conclusão. Para tarefas já concluídas antes da migração, o sistema mostra a data prevista. Se a chefia reabrir uma tarefa, ela retorna à Agenda.
-6. Valide com uma conta de chefia, um técnico e uma conta fora da equipe. A chefia pode cadastrar, editar e concluir tarefas, além de alterar **Quem fez**. O técnico pode consultar as tarefas e quem as executou, cadastrar atendimentos e ajustar **Quem atendeu** nos lançamentos que fez. O sistema guarda a autoria do lançamento. A conta fora da equipe e visitantes sem login ficam sem acesso aos registros.
+7. Valide com uma conta de chefia, um técnico e uma conta fora da equipe. A chefia pode cadastrar, editar e concluir tarefas, além de alterar **Quem fez**. O técnico pode consultar as tarefas e quem as executou, cadastrar atendimentos e ajustar **Quem atendeu** nos lançamentos que fez. O sistema guarda a autoria do lançamento. A conta fora da equipe e visitantes sem login ficam sem acesso aos registros.
 
 Para retirar um acesso e preservar o histórico, defina `active = false` para o técnico em `team_members`. O banco mantém o nome do autor associado aos registros.
 

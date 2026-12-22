@@ -119,6 +119,16 @@ export async function connect(url, key) {
 
   return {
     auth: supabase.auth,
+    async signIn(login, password) {
+      if (login.includes('@')) {
+        unwrap(await supabase.auth.signInWithPassword({ email: login, password }));
+        return;
+      }
+      const session = unwrap(await supabase.functions.invoke('portal-login', {
+        body: { username: login, password },
+      }));
+      unwrap(await supabase.auth.setSession(session));
+    },
     async member(id) {
       return unwrap(await supabase.from('team_members').select('id,name,can_manage_agenda').eq('id', id).maybeSingle());
     },

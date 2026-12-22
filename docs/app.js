@@ -1,5 +1,5 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js?v=supabase';
-import { connect, demoData, demoUser, saoPauloDate } from './data.js?v=agenda-conclusoes';
+import { connect, demoData, demoUser, saoPauloDate } from './data.js?v=login-usuario';
 
 const $ = (id) => document.getElementById(id);
 const timeFormatter = new Intl.DateTimeFormat('pt-BR', {
@@ -87,7 +87,7 @@ function showWorkspace(member, demo = false) {
 async function applySession(session) {
   const version = ++sessionVersion;
   if (!session) {
-    showAccess('Entre com a conta da equipe de suporte.', { login: true });
+    showAccess('Entre com seu usuário e senha.', { login: true });
     return;
   }
   if (user?.id === session.user.id) return;
@@ -533,10 +533,7 @@ $('login-form').addEventListener('submit', async (event) => {
   submit.disabled = true;
   accessError.textContent = '';
   try {
-    const { error } = await store.auth.signInWithPassword({
-      email: login.elements.email.value.trim(), password: login.elements.password.value,
-    });
-    if (error) throw error;
+    await store.signIn(login.elements.login.value.trim(), login.elements.password.value);
     login.reset();
   } catch {
     accessError.textContent = 'Não foi possível entrar. Confira seus dados e tente novamente.';
